@@ -65,7 +65,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .sub-copy,.qr-caption,.field-error,.lobby-note,.toast{ word-break:auto-phrase; }
 .howto,.set-note,.review-tip{ text-wrap:pretty; }
 .howto b{ white-space:nowrap; }
-.qr-caption span{ display:inline-block; }
+.qr-caption span,.stage-label span,.phrase{ display:inline-block; }
 .sub-copy{ color:var(--fuji); font-size:var(--fs-body); line-height:1.7; }
 
 /* ---------------- ボタン ---------------- */
@@ -341,19 +341,26 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 /* ---------------- 結果 ---------------- */
 .result-sub{ font-size:var(--fs-body); line-height:1.5; color:var(--kinari); text-align:center; margin:0; }
 .result-headline{ font-size:var(--fs-big); color:var(--kin-1); }
+.result-headline.lose{ color:var(--kinari); }
+/* 決め手を先に: 両方の合計点、手に入ったコイン。番ごとの点はその下の表 */
+.score-hero{ display:grid; grid-template-columns:auto auto auto; justify-content:center; align-items:end; gap:0 24px; width:100%; max-width:360px; margin:0; text-align:center; }
+.score-hero > div{ min-width:0; }
+.score-hero dt{ font-size:var(--fs-body); font-weight:700; line-height:1.4; overflow-wrap:anywhere; text-wrap:balance; }
+.score-hero dd{ margin:0; font-family:var(--serif); font-size:var(--fs-big); font-weight:800; line-height:1.3; font-variant-numeric:tabular-nums; }
+.score-hero .you{ color:var(--color-you); } .score-hero .enemy{ color:var(--color-enemy); }
+.score-hero .vs{ font-size:var(--fs-body); line-height:2.6; color:var(--fuji); }
 .score-table{ width:100%; max-width:360px; border-collapse:collapse; font-size:var(--fs-body); margin:0 auto; }
 .score-table th{ font-weight:700; color:var(--fuji); font-size:var(--fs-note); padding:4px 2px; }
 .score-table td{ padding:6px 2px; text-align:center; font-variant-numeric:tabular-nums; }
 .score-table tr + tr > *{ border-top:1px solid var(--line-soft); }
 .score-table .judge{ font-size:var(--fs-note); }
 .score-table td.you{ color:var(--color-you); font-weight:800; } .score-table td.enemy{ color:var(--color-enemy); font-weight:800; }
-.score-table tr.total td{ font-size:var(--fs-sub); }
 .board{ width:100%; max-width:360px; padding:0 4px; }
 .board h3,.review h3{ font-size:var(--fs-body); font-weight:700; margin:0 0 4px; }
 .board-row{ display:flex; justify-content:space-between; gap:12px; font-size:var(--fs-body); padding:6px 0; border-top:1px solid var(--line-soft); }
 .board-row.me{ color:var(--kin-1); font-weight:800; }
-.coins-line{ text-align:center; font-size:var(--fs-body); font-weight:700; line-height:1.5; color:var(--kin-1); margin:0; }
-.coins-line.plain{ font-weight:400; color:var(--fuji); }
+.coins-line{ text-align:center; font-size:var(--fs-body); line-height:1.5; color:var(--kinari); margin:0; }
+.coins-line b{ display:block; font-family:var(--serif); font-size:var(--fs-num); font-weight:800; line-height:1.3; color:var(--kin-1); }
 /* 結果は画面の高さに収めて中だけを送る。下のボタンは中身と重ならない別の帯に置く */
 #screen-result{ height:100vh; height:100dvh; padding-top:max(8px, env(safe-area-inset-top)); padding-bottom:max(12px, env(safe-area-inset-bottom)); }
 .result-scroll{ flex:1; overflow-y:auto; display:flex; flex-direction:column; align-items:center; gap:14px; padding:4px 0 18px; min-height:0; }
@@ -636,8 +643,13 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{ a
     <h2 class="screen-title result-headline" id="resultHeadline"></h2>
     <div class="result-scroll">
       <p class="result-sub" id="resultSub"></p>
-      <p class="coins-line" id="resultCoins"></p>
+      <dl class="score-hero">
+        <div class="you"><dt><span class="side-tag">自</span><span id="resultYouName"></span></dt><dd id="resultYouScore"></dd></div>
+        <div class="vs" aria-hidden="true">対</div>
+        <div class="enemy"><dt><span class="side-tag">敵</span><span id="resultEnemyName"></span></dt><dd id="resultEnemyScore"></dd></div>
+      </dl>
       <p id="resultBest" class="best-line hidden"></p>
+      <p class="coins-line" id="resultCoins"></p>
       <table class="score-table" id="scoreTable"></table>
       <div class="review" id="review"></div>
       <div class="board" id="board"></div>

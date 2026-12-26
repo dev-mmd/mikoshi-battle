@@ -270,11 +270,19 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   await until(() => active() === 'screen-result', 15000, 'result screen');
   const head = document.getElementById('resultHeadline').textContent;
   ok(['勝利！', '優勝！！', '敗退…'].includes(head), 'result headline: ' + head);
-  ok(document.querySelectorAll('#scoreTable tr').length === 5, 'score table has 3 rounds + header + total');
-  /* 番ごとの点を足すと、いちばん下の計と合う */
+  ok(document.querySelectorAll('#scoreTable tr').length === 4, 'score table has 3 rounds + header');
+  /* 番ごとの点を足すと、表の上に大きく出す合計点と合う */
   {
     const nums = cls => [...document.querySelectorAll('#scoreTable td.' + cls)].map(td => +td.textContent);
-    ok(['you', 'enemy'].every(cls => { const v = nums(cls); return v.length === 4 && v[0] + v[1] + v[2] === v[3]; }), 'round points add up to the total: ' + nums('you') + ' / ' + nums('enemy'));
+    const total = { you: +label('resultYouScore'), enemy: +label('resultEnemyScore') };
+    ok(['you', 'enemy'].every(cls => { const v = nums(cls); return v.length === 3 && v[0] + v[1] + v[2] === total[cls]; }), 'round points add up to the total: ' + nums('you') + ' = ' + total.you + ' / ' + nums('enemy') + ' = ' + total.enemy);
+    /* 勝ち負け、両方の点、手に入ったコインが食い違わない */
+    const won = head !== '敗退…', gained = T().match().settle.gained;
+    ok(won ? total.you >= total.enemy : total.you <= total.enemy, 'headline agrees with the totals');
+    ok(document.getElementById('resultHeadline').classList.contains('lose') === !won, 'losing headline is not shown in gold');
+    ok(label('resultYouName') === '花火連' && label('resultEnemyName') === T().match().enemy.name, 'both team names shown with the totals');
+    ok(won ? document.querySelector('#resultCoins b').textContent === '+' + gained + 'コイン' : label('resultCoins').includes('コインはありません'), 'coins earned: ' + label('resultCoins'));
+    if (won) ok(20 + 5 * T().match().settle.contrib === gained && label('resultCoins').includes('勝利で20'), 'coin breakdown adds up');
   }
   /* 振り返りの印（空の×など）が、壊れた数字で描かれていない */
   {

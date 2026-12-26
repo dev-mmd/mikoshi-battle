@@ -52,6 +52,11 @@
     /* 読み終わる長さだけ出す（1文字あたり0.12秒、2.5〜6秒） */
     toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); toastTimer=setTimeout(function(){ toastEl.classList.add('hidden'); }, 250); }, U.clamp(text.length*120, 2500, 6000));
   }
+  /* 狭い画面で文字が途中で折れないよう、区切ってよい所で分けて入れる（読み上げる文は変わらない） */
+  function setPhrases(el, parts){
+    if(el.textContent===parts.join('')) return;
+    el.innerHTML=parts.map(function(p){ return '<span class="phrase">'+U.escapeHtml(p)+'</span>'; }).join('');
+  }
   function tick(){ A.tick(); }
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -1004,15 +1009,17 @@
     var outcome=state.practice?'practice':s.outcome;
     var head={ continue:'勝利！', champion:'優勝！！', eliminated:'敗退…', practice:b.win?'稽古は勝ち':'稽古は負け' }[outcome]||'試合終了';
     $('resultHeadline').textContent=head;
-    $('resultSub').textContent=(state.practice?'':C.TOUR_LABEL[Math.min(m.tour,2)]+'、')+m.you.name+' 対 '+m.enemy.name;
-    /* 届くのは番ごとの積み上げ点。表にはその番だけの点を出し、下の「計」と足し算が合うようにする */
-    var rows='<tr><th scope="col">番</th><th scope="col">自分の連</th><th scope="col">ぶつけ</th><th scope="col">相手</th><th scope="col">ぶつけ</th></tr>', py=0, pe=0;
+    $('resultHeadline').classList.toggle('lose', !(b.win || s.win));
+    $('resultSub').textContent=C.TOUR_LABEL[Math.min(m.tour,2)]; $('resultSub').classList.toggle('hidden', state.practice);
+    $('resultYouName').textContent=m.you.name; $('resultYouScore').textContent=Math.round(b.yourPower||m.youPower);
+    $('resultEnemyName').textContent=m.enemy.name; $('resultEnemyScore').textContent=Math.round(b.enemyPower||m.enemyPower);
+    /* 届くのは番ごとの積み上げ点。表にはその番だけの点を出し、足すと上の合計点と合うようにする */
+    var rows='<caption class="sr-only">番ごとの点</caption><tr><th scope="col">番</th><th scope="col">自分の連</th><th scope="col">ぶつけ</th><th scope="col">相手</th><th scope="col">ぶつけ</th></tr>', py=0, pe=0;
     m.rounds.forEach(function(r){
       var y=Math.round(r.youTotal), e=Math.round(r.enemyTotal);
       rows+='<tr><th scope="row">'+C.ROUND_LABEL[r.r-1]+'</th><td class="you">'+(y-py)+'</td><td class="judge">'+C.judgementByKey(r.j).label+'</td><td class="enemy">'+(e-pe)+'</td><td class="judge">'+C.judgementByKey(r.ej).label+'</td></tr>';
       py=y; pe=e;
     });
-    rows+='<tr class="total"><th scope="row">計</th><td class="you">'+Math.round(b.yourPower||m.youPower)+'</td><td></td><td class="enemy">'+Math.round(b.enemyPower||m.enemyPower)+'</td><td></td></tr>';
     $('scoreTable').innerHTML=rows;
     /* 仲間と比べる欄なので、人が2人以上いるときだけ出す */
     var board=(b.board||[]).length>1?b.board:[];
@@ -1020,8 +1027,9 @@
       board.map(function(x,i){ return '<div class="board-row'+(x.pid===state.pid?' me':'')+'"><span>'+(i+1)+'位 '+U.escapeHtml(x.name)+(x.pid===state.pid?'（あなた）':'')+'</span><span>'+x.score+'点</span></div>'; }).join('')):'';
     $('board').classList.toggle('hidden', !board.length);
     var coinsEl=$('resultCoins');
-    coinsEl.textContent=state.practice?'稽古ではコインは出ません':(s.win?('+'+s.gained+'コイン（勝利20、揃い'+(s.contrib||0)+'回×5）'):'コインは勝利で獲得できます');
-    coinsEl.classList.toggle('plain', !s.win || state.practice);
+    coinsEl.textContent='';
+    if(s.win && !state.practice) coinsEl.innerHTML='<b>+'+(+s.gained||0)+'コイン</b>勝利で20'+(s.contrib?'、揃い'+(+s.contrib)+'回で'+s.contrib*5:'');
+    else setPhrases(coinsEl, state.practice?['稽古ではコインは出ません']:['今回のコインはありません。', '勝つと20枚もらえます']);
     if(!state.practice) lsSet(HOWTO_KEY, '1'); /* 1試合終えた人には、控室の遊び方を出さない */
     renderReview(m);
     renderPracticeBest(m, b);
@@ -1031,7 +1039,7 @@
     next.disabled=false; note.classList.add('hidden');
     sub.textContent=outcome==='practice'?'タイトルへ':'マイページ';
     if(outcome==='continue'){
-      note.textContent='次は'+C.TOUR_LABEL[Math.min(state.streak,2)]+'。時間内に押すと続けて対戦します';
+      setPhrases(note, ['次は'+C.TOUR_LABEL[Math.min(state.streak,2)]+'。', '時間内に押すと続けて対戦します']);
       note.classList.remove('hidden');
       /* 結果を出す前に控室へ戻った知らせが届いていたら（continueUntil が 0）、最初から控室への案内にする */
       if(!state.continueUntil) resultBackToLobby();
@@ -1057,12 +1065,12 @@
   function stopResultCountdown(){ if(resultCountTimer){ clearInterval(resultCountTimer); resultCountTimer=null; } }
   function updateResultCountdown(){
     var next=$('resultNextBtn'), left=Math.ceil(continueLeft()/1000);
-    if(left>0){ next.textContent='次の対戦へ（あと'+left+'秒）'; return; }
+    if(left>0){ setPhrases(next, ['次の対戦へ', '（あと'+left+'秒）']); return; }
     stopResultCountdown();
     /* 時間切れの後に押すと、サーバーはもう控室に戻していて「次の相手を探す」画面から抜けられなくなる。
      * 控室に戻った知らせ（lobby）が届くまで押せなくする */
-    next.textContent='次の対戦へ（時間切れ）'; next.disabled=true;
-    var note=$('resultCountNote'); note.textContent='時間切れです。控室に戻っています…'; note.classList.remove('hidden');
+    setPhrases(next, ['次の対戦へ', '（時間切れ）']); next.disabled=true;
+    var note=$('resultCountNote'); setPhrases(note, ['時間切れです。', '控室に戻っています…']); note.classList.remove('hidden');
   }
   function resultBackToLobby(){
     if(resultOutcome!=='continue') return;
@@ -1070,7 +1078,7 @@
     resultOutcome='lobby';
     $('resultNextBtn').disabled=false;
     $('resultNextBtn').textContent='控室へ戻る';
-    var note=$('resultCountNote'); note.textContent='勝ち進みはそのままです。控室で「準備完了」を押すと続きを探します'; note.classList.remove('hidden');
+    var note=$('resultCountNote'); setPhrases(note, ['勝ち進みはそのままです。', '控室で「準備完了」を押すと', '続きを探します']); note.classList.remove('hidden');
   }
   function sendContinue(){
     if(!sendOnline({ t:'continueTour' })) return;
@@ -1139,8 +1147,8 @@
     var total=Math.round(b.yourPower||m.youPower||0), best=+(lsGet('mikoshiPracticeBest')||0)||0;
     if(total>best){
       lsSet('mikoshiPracticeBest', String(total));
-      el.textContent='自己ベスト更新！ '+total+'点'+(best?'（これまで '+best+'点）':'');
-    } else el.textContent='今回 '+total+'点、自己ベスト '+best+'点';
+      el.textContent='自己ベスト更新！'+(best?'（これまで '+best+'点）':'');
+    } else el.textContent='自己ベスト '+best+'点'; /* 今回の点は、すぐ上の合計点にある */
     el.classList.toggle('plain', total<=best);
     el.classList.remove('hidden');
   }
