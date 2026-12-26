@@ -365,9 +365,13 @@
       if(ws && ws.readyState===1){ try{ ws.send(JSON.stringify(obj)); }catch(e){} }
     }
     function on(t, fn){ handlers[t]=fn; }
-    function setPill(txt, good){
+    /* つながっているふだんは何も出さない。1.2秒たってもつながらないときだけ知らせる（一瞬の途切れでちらつかせない） */
+    var pillTimer=null, everOpen=false;
+    function showOffline(off){
       var p=document.getElementById('connPill'); if(!p) return;
-      p.textContent=txt; p.className='conn-pill'+(good?' ok':'');
+      if(!off){ clearTimeout(pillTimer); pillTimer=null; p.textContent=''; return; }
+      if(pillTimer) return;
+      pillTimer=setTimeout(function(){ p.textContent=everOpen?'通信が切れました。つなぎ直しています':'サーバーにつないでいます'; }, 1200);
     }
     /* 往復時間が最も短かった計測を信じる（NTP方式） */
     function onPong(msg){
@@ -389,10 +393,10 @@
         return;
       }
       var proto=location.protocol==='https:'?'wss:':'ws:';
-      try{ ws=new WebSocket(proto+'//'+location.host+'/ws'); }catch(e){ setPill('オフライン', false); return; }
-      setPill('接続中…', false);
+      try{ ws=new WebSocket(proto+'//'+location.host+'/ws'); }catch(e){ showOffline(true); return; }
+      showOffline(true);
       ws.onopen=function(){
-        setPill('オンライン', true);
+        everOpen=true; showOffline(false);
         burst(6);
         clearInterval(pingTimer);
         pingTimer=setInterval(function(){ burst(2); }, 8000);
@@ -407,7 +411,7 @@
         if(h){ try{ h(msg); }catch(e){ if(window.console) console.error('handler', msg.t, e); } }
       };
       ws.onclose=function(){
-        setPill('再接続中…', false);
+        showOffline(true);
         clearInterval(pingTimer);
         setTimeout(function(){ connect(); }, 1500);
         if(handlers.__close) handlers.__close();
