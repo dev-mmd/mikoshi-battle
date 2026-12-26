@@ -488,7 +488,7 @@
       card.className='team-card'+(on?' selected':'');
       card.setAttribute('aria-pressed', on?'true':'false');
       card.innerHTML=miniSvg(team.variant)+'<span class="team-card-info"><span class="team-card-name">'+U.escapeHtml(team.name)+'</span>'+
-        '<span class="team-card-meta"><b>'+team.humans+'人が参加中</b>'+(C.VARIANTS[team.variant]||C.VARIANTS.classic).label+'、格 '+levelLabel(team.level)+'</span></span>'+
+        '<span class="team-card-meta"><b>'+team.humans+'人が参加中</b><span class="phrase">'+(C.VARIANTS[team.variant]||C.VARIANTS.classic).label+'、</span><span class="phrase">格 '+levelLabel(team.level)+'</span></span></span>'+
         '<span class="pick-mark" aria-hidden="true"></span>';
       card.onclick=function(){ tick(); state.selectedTeamId=team.id; state.selectedCreate=false; state.teamPicked=true; buildTeamSelect(); };
       teamGrid.appendChild(card);

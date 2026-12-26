@@ -230,7 +230,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .team-card-name{ font-family:var(--serif); font-weight:800; font-size:var(--fs-sub); letter-spacing:.04em; overflow-wrap:anywhere; }
 .team-card-meta{ font-size:var(--fs-note); color:var(--fuji); margin-top:2px; line-height:1.5; }
 .team-card-meta b{ font-size:var(--fs-body); line-height:1; color:var(--kinari); margin-right:10px; }
-@media (max-width:359px){ .team-card-meta b{ font-size:inherit; margin-right:6px; } } /* 1行に収める */
+@media (max-width:359px){ .team-card{ gap:8px; } .team-mini-svg{ width:38px; height:38px; } .team-card-meta b{ font-size:inherit; margin-right:6px; } } /* 1行に収める */
 /* 選んでいる印（1つだけ選ぶ丸）。色だけでなく中の点で分かる。大きさは変わらない */
 .pick-mark{ flex:0 0 22px; width:22px; height:22px; border-radius:50%; border:2px solid var(--fuji); }
 .selected .pick-mark{ border-color:var(--kin-1); background:radial-gradient(circle, var(--kin-1) 0 5px, transparent 5.5px); }
