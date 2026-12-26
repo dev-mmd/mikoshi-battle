@@ -68,11 +68,12 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     console.error('TIMEOUT:', label, '| active=', active()); process.exit(1);
   }
   /* 画面の試合で、拍とぶつけのタイミングに合わせてタップする */
-  async function playRounds(label) {
+  async function playRounds(label, skipLastBeatOf) {
     for (let r = 1; r <= 3; r++) {
       await until(() => { const R = T().round(); return R && R.r === r; }, 15000, label + ' round ' + r);
       const R = T().round();
       for (let i = 0; i < R.beats; i++) {
+        if (r === skipLastBeatOf && i === R.beats - 1) continue; // わざと1拍抜く（振り返りの「空」の印を確かめるため）
         await sleep(Math.max(0, R.startPerf + i * R.beatMs + 5 - window.performance.now()));
         T().tap();
       }
@@ -89,6 +90,9 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok(versions.size === 1, 'all scripts share one version: ' + [...versions].join(','));
   /* タイトル（幟）: 題字は縦書きの見出し1つとして読み上げられ、主・副・設定・遊び方のボタンがある */
   ok(document.querySelector('#screen-title h1').textContent === 'せーの！神輿バトル', 'title heading reads as one name');
+  /* つながっているふだんは通信の札を出さない */
+  await until(() => window.MK.net.isConnected(), 3000, 'connected');
+  ok(document.getElementById('connPill').textContent === '', 'no connection notice while online');
   ok(['titleStartBtn', 'titlePracticeBtn', 'titleSettingsBtn', 'titleHowtoBtn'].every(id => document.getElementById(id)), 'title buttons present');
 
   /* 3Dの組み立てスモークテスト（WebGL無しでもジオメトリ・骨格・衣装は作れる） */
@@ -158,16 +162,38 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   /* 参加登録 */
   click('titleStartBtn');
   await until(() => active() === 'screen-login', 3000, 'login');
+  /* 名前が空なら、理由が欄の下に残る。名前を入れ始めると消える */
+  click('joinBtn');
+  ok(active() === 'screen-login' && isShown('nickError') && document.getElementById('nickError').textContent.includes('ニックネーム'), 'empty name explained next to the field');
+  ok(document.getElementById('nickInput').getAttribute('aria-invalid') === 'true', 'name field marked invalid');
   document.getElementById('nickInput').value = 'みこし太郎';
+  document.getElementById('nickInput').dispatchEvent(new window.Event('input', { bubbles: true }));
+  ok(!isShown('nickError'), 'error cleared while typing');
   click('joinBtn');
   await until(() => active() === 'screen-qr', 6000, 'welcome→QR');
-  ok(true, 'registered via UI');
+  ok(window.localStorage.getItem('mikoshiName') === 'みこし太郎', 'name remembered for the next visit');
   await until(() => active() === 'screen-teamselect', 8000, 'teamselect');
 
   /* 連選び: 上部に「今選んでいる神輿」を見せる。3Dが無い jsdom では大きな絵で代わりに見せる */
   const label = id => document.getElementById(id).textContent;
   ok(label('teamShowcaseLabel').includes('黄金') && label('teamShowcaseLabel').includes('江戸型'), 'teamselect labels the shown style: ' + label('teamShowcaseLabel'));
   ok(isShown('teamShowcaseFallback') && document.querySelector('#teamShowcaseFallback svg') !== null, 'teamselect fallback drawing without 3D');
+  /* 募集中の連があるとき: 自分で選ぶまでは先頭の連を選び、主ボタンは押すと起きることを書く */
+  ok(label('teamConfirmBtn') === '連を作る', 'no open teams → main button creates: ' + label('teamConfirmBtn'));
+  const other = new WebSocket('ws://127.0.0.1:' + PORT + '/ws');
+  other.on('open', () => other.send(JSON.stringify({ t: 'register', name: 'さくら' })));
+  let otherTeam = false;
+  other.on('message', d => { const m = JSON.parse(d); if (m.t === 'welcome') other.send(JSON.stringify({ t: 'createTeam', name: '朱雀組', variant: 'shiro' })); if (m.t === 'lobby') otherTeam = true; });
+  await until(() => otherTeam, 3000, 'another team exists');
+  click('teamRefreshBtn');
+  await until(() => document.querySelector('.team-card[data-id]'), 3000, 'team listed');
+  ok(document.querySelector('.team-card[data-id]').getAttribute('aria-pressed') === 'true' && label('teamConfirmBtn') === 'この連に入る', 'first open team picked by default');
+  ok(document.querySelector('.variant-chip') === null && label('teamShowcaseLabel').includes('白鳳'), 'create form folded, showcase follows the picked team');
+  click('customTeamHead');
+  ok(document.getElementById('customTeamHead').getAttribute('aria-pressed') === 'true' && document.querySelector('.team-card[data-id]').getAttribute('aria-pressed') === 'false', 'create row picked');
+  ok(label('teamConfirmBtn') === '連を作る' && document.getElementById('customTeamInput').placeholder === 'みこし太郎の連', 'main button follows the pick');
+  other.close();
+
   /* 3Dの見せ場（MK.stage.showShowcase と戻り値の setVariant）の呼び方を、置き換えた場面で確かめる */
   const S = window.MK.stage;
   const savedStage = { ready: S.ready, mode: S.mode, showShowcase: S.showShowcase, stop: S.stop, showTitle: S.showTitle };
@@ -203,9 +229,31 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   /* ここから先の試合は本物の場面（3Dなし）で進める */
   Object.assign(S, savedStage);
 
+  /* 仲間がいるときは、何人そろったかを出す。ひとりのときは出さない */
+  ok(!isShown('lobbyCount'), 'no ready count when alone');
+  {
+    const mate = new WebSocket('ws://127.0.0.1:' + PORT + '/ws');
+    mate.on('open', () => mate.send(JSON.stringify({ t: 'register', name: 'まつり' })));
+    mate.on('message', d => { const m = JSON.parse(d); if (m.t === 'welcome') mate.send(JSON.stringify({ t: 'joinTeam', id: T().state.roomId })); });
+    await until(() => isShown('lobbyCount'), 3000, 'mate joined');
+    ok(label('lobbyCount') === '2人中0人が準備完了', 'ready count: ' + label('lobbyCount'));
+    mate.send(JSON.stringify({ t: 'ready' }));
+    await until(() => label('lobbyCount') === '2人中1人が準備完了', 3000, 'mate ready');
+    mate.send(JSON.stringify({ t: 'leaveTeam' }));
+    await until(() => !isShown('lobbyCount'), 3000, 'mate left');
+    mate.close();
+  }
+
   /* 準備完了 → CPU連とマッチ → 試合前広告 → 入場 */
+  ok(!isShown('lobbyHowto'), 'how-to is not repeated once it has been seen');
+  /* 育てた格や勝ち進みがあるときは、1回押しただけでは連を抜けない */
+  T().state.streak = 1;
+  click('lobbyLeaveBtn');
+  ok(active() === 'screen-lobby' && T().state.roomId && label('lobbyLeaveBtn') === '本当に抜ける' && isShown('lobbyNote'), 'leaving asks again when progress would be lost');
+  T().state.streak = 0;
   click('lobbyReadyBtn');
   await until(() => active() === 'screen-ad', 8000, 'pre-match ad');
+  await until(() => /^あと\d秒で閉じられます$/.test(label('adWait')), 3000, 'ad shows when it can be closed');
   await until(() => !document.getElementById('adSkipBtn').classList.contains('hidden'), 8000, 'ad skip unlock');
   click('adSkipBtn');
   await until(() => active() === 'screen-match', 4000, 'arena');
@@ -213,7 +261,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok(document.querySelector('#teamDots .dot.me') !== null, 'own dot marked');
   ok(document.getElementById('youName').textContent === '花火連', 'own team name in HUD');
 
-  await playRounds('m1');
+  await playRounds('m1', 3);
   const youScore = +document.getElementById('youScore').textContent;
   ok(youScore > 0, 'live score increased: ' + youScore);
   /* 音のタイミング調整（+100ms）を入れていても、拍の判定はサーバーの基準のまま（叩いた拍が数えられる） */
@@ -222,9 +270,26 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   await until(() => active() === 'screen-result', 15000, 'result screen');
   const head = document.getElementById('resultHeadline').textContent;
   ok(['勝利！', '優勝！！', '敗退…'].includes(head), 'result headline: ' + head);
-  ok(document.querySelectorAll('#scoreTable tr').length === 5, 'score table has 3 rounds + header + total');
-  ok(document.getElementById('myStats').textContent.includes('叩いた拍'), 'personal stats shown');
-  ok(document.querySelector('#review svg') !== null && document.getElementById('reviewSum').textContent.startsWith('9打中'), 'beat review chart: ' + document.getElementById('reviewSum').textContent);
+  ok(document.querySelectorAll('#scoreTable tr').length === 4, 'score table has 3 rounds + header');
+  /* 番ごとの点を足すと、表の上に大きく出す合計点と合う */
+  {
+    const nums = cls => [...document.querySelectorAll('#scoreTable td.' + cls)].map(td => +td.textContent);
+    const total = { you: +label('resultYouScore'), enemy: +label('resultEnemyScore') };
+    ok(['you', 'enemy'].every(cls => { const v = nums(cls); return v.length === 3 && v[0] + v[1] + v[2] === total[cls]; }), 'round points add up to the total: ' + nums('you') + ' = ' + total.you + ' / ' + nums('enemy') + ' = ' + total.enemy);
+    /* 勝ち負け、両方の点、手に入ったコインが食い違わない */
+    const won = head !== '敗退…', gained = T().match().settle.gained;
+    ok(won ? total.you >= total.enemy : total.you <= total.enemy, 'headline agrees with the totals');
+    ok(document.getElementById('resultHeadline').classList.contains('lose') === !won, 'losing headline is not shown in gold');
+    ok(label('resultYouName') === '花火連' && label('resultEnemyName') === T().match().enemy.name, 'both team names shown with the totals');
+    ok(won ? document.querySelector('#resultCoins b').textContent === '+' + gained + 'コイン' : label('resultCoins').includes('コインはありません'), 'coins earned: ' + label('resultCoins'));
+    if (won) ok(20 + 5 * T().match().settle.contrib === gained && label('resultCoins').includes('勝利で20'), 'coin breakdown adds up');
+  }
+  /* 振り返りの印（空の×など）が、壊れた数字で描かれていない */
+  {
+    const paths = [...document.querySelectorAll('#review > svg path')].map(p => p.getAttribute('d'));
+    ok(paths.length >= 1 && paths.every(d => !/\d\.\d+\.\d/.test(d)), 'review marks drawn with valid numbers: ' + paths[0]);
+  }
+  ok(document.querySelector('#review svg') !== null && document.getElementById('reviewSum').textContent.startsWith('9打中8打'), 'beat review chart: ' + document.getElementById('reviewSum').textContent);
   if (head === '勝利！') ok(/あと\d+秒/.test(document.getElementById('resultNextBtn').textContent), 'continue button shows countdown: ' + document.getElementById('resultNextBtn').textContent);
   console.log('  result:', head, '|', document.getElementById('resultCoins').textContent);
 
@@ -236,12 +301,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   const coins = parseInt(document.getElementById('mypageCoins').textContent, 10);
   const res = await fetch('http://127.0.0.1:' + PORT + '/healthz').then(r => r.json());
   ok(res.ok, 'server healthy');
+  ok(label('mypageGachaBtn').includes('1回10コイン') && label('mypageAvatarBtn').includes(new Set(T().state.owned).size + '着'), 'mypage rows show the price and the costume count');
   click('mypageGachaBtn');
   await until(() => active() === 'screen-gacha', 3000, 'gacha screen');
   ok(document.getElementById('gachaMedalBadge').textContent.includes(String(coins)), 'gacha badge matches balance');
   if (coins >= 10) {
     click('gachaDrawBtn');
     await until(() => !document.getElementById('gachaResultCard').classList.contains('hidden'), 6000, 'gacha reveal');
+    ok(document.querySelector('.gacha-stage #gachaAvatarIcon .item-swatch') !== null, 'the costume appears where the capsule was');
+    ok(label('gachaMedalBadge') === (coins - 10) + '枚', 'coins left after the draw: ' + label('gachaMedalBadge'));
     console.log('  gacha item:', document.getElementById('gachaAvatarName').textContent, document.getElementById('gachaAvatarRarity').textContent);
     click('gachaToEquipBtn');
     await until(() => active() === 'screen-equip', 3000, 'equip screen');
@@ -250,11 +318,24 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     equipBtn.dispatchEvent(new window.Event('click', { bubbles: true }));
     await sleep(100);
     ok(document.querySelector('.equip-btn').textContent === '装備中', 'item equipped');
+    ok(!isShown('equipStageLabel') && !document.getElementById('equipMoreGachaBtn').classList.contains('btn-gold'), 'empty-wardrobe guidance is gone once there is a costume');
+    click('equipBackBtn');
+    await until(() => active() === 'screen-mypage', 3000, 'equip → mypage');
   } else {
     ok(document.getElementById('gachaDrawBtn').disabled, 'gacha disabled without coins');
     click('gachaBackBtn');
     await until(() => active() === 'screen-mypage', 3000, 'gacha back button');
   }
+
+  /* 通信が切れたとき: 札で知らせ、送れないボタンを押しても画面が進んだり回りっぱなしになったりしない */
+  srv.kill();
+  await until(() => label('connPill').includes('通信が切れました'), 6000, 'connection loss notice');
+  T().state.coins = 50;
+  click('mypageGachaBtn');
+  await until(() => active() === 'screen-gacha', 3000, 'gacha while offline');
+  click('gachaDrawBtn');
+  ok(isShown('gachaDrawBtn') && !document.getElementById('gachaCapsule').classList.contains('shaking') && !T().state.gachaBusy, 'gacha does not start while offline');
+  ok(isShown('toast') && label('toast').includes('つながっていません'), 'offline press is explained: ' + label('toast'));
 
   console.log('BROWSER E2E PASS —', checks, 'checks');
   srv.kill();
