@@ -735,6 +735,8 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 
 wss.on('connection', (ws, req) => {
+  /* 接続ごとのエラー処理。その接続だけを閉じて、ほかの人の遊びは続ける */
+  ws.on('error', () => {});
   ws.isAlive = true;
   /* Render などの中継サーバー越しでは接続元が全員同じに見えるため、中継が末尾に付けた本当の接続元を使う
    * （先頭側は利用者が書き換えられるので信用しない） */
@@ -976,5 +978,5 @@ if (require.main === module) {
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
-module.exports = { server, computeBestWindow, scoreBeat, scoreClash, gradeOf, botTeamPlan, getJudgementKey,
+module.exports = { server, wss, computeBestWindow, scoreBeat, scoreClash, gradeOf, botTeamPlan, getJudgementKey,
   helperTaps, botSkillForStage, SKILL, HELPER }; // テスト用
