@@ -369,13 +369,31 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 /* ---------------- マイページ・ガチャ・着せ替え ---------------- */
 .screen.has-title{ padding-top:max(8px, env(safe-area-inset-top)); }
 .my-name{ margin:10px 0 0; text-align:center; font-size:var(--fs-sub); font-weight:700; }
-.my-stats{ display:grid; grid-template-columns:repeat(3,1fr); width:100%; max-width:340px; margin:14px auto 20px; }
+.my-stats{ display:grid; grid-template-columns:repeat(2,1fr); width:100%; max-width:340px; margin:14px auto 20px; }
 .my-stats div{ text-align:center; }
 .my-stats dt{ font-size:var(--fs-note); color:var(--fuji); }
-.my-stats dd{ margin:0; font-family:var(--serif); font-size:var(--fs-num); font-weight:800; line-height:1.4; color:var(--kin-1); font-variant-numeric:tabular-nums; }
+.my-stats dd{ margin:0; font-family:var(--serif); font-size:var(--fs-big); font-weight:800; line-height:1.3; color:var(--kin-1); font-variant-numeric:tabular-nums; }
+.my-stats dd small{ font-size:var(--fs-body); margin-left:2px; }
+/* 行き先の一覧: 枠で囲まず細い線で分け、決め手（値段、持っている数）を右に。行の全体が押せる */
+.menu{ width:100%; margin-top:10px; border-top:1px solid var(--line); }
+.menu-row{ display:flex; align-items:center; gap:12px; width:100%; min-height:54px; padding:10px 4px; background:none; border:none; border-bottom:1px solid var(--line); color:var(--kinari); font-size:var(--fs-body); font-weight:700; text-align:left; }
+.menu-row span{ flex:1; }
+.menu-row span + span{ flex:0 0 auto; font-weight:400; }
+.menu-row::after{ content:''; flex:0 0 9px; height:9px; margin-right:4px; border:solid var(--fuji); border-width:2px 2px 0 0; transform:rotate(45deg); }
 .my-actions{ display:flex; flex-direction:column; gap:10px; width:100%; max-width:340px; margin:0 auto; }
-.gacha-medal-badge{ font-size:var(--fs-body); color:var(--kin-1); font-weight:800; margin:0; }
-.gacha-stage{ position:relative; width:172px; height:172px; margin:0 auto; display:flex; align-items:center; justify-content:center; }
+/* 持っている枚数は、値段の書いてあるボタンのすぐ上に置く */
+.gacha-coins{ margin:0; text-align:center; font-size:var(--fs-body); line-height:1.3; }
+.gacha-note{ margin:0 0 4px; text-align:center; font-size:var(--fs-body); line-height:1.5; }
+.gacha-coins b{ margin-left:6px; font-family:var(--serif); font-size:var(--fs-num); font-weight:800; color:var(--kin-1); font-variant-numeric:tabular-nums; }
+.gacha-main{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+/* 出た衣装はカプセルのあった所に出す。光（直径236px）が上の題と下の名前にかからない余白を取る */
+.gacha-stage{ position:relative; width:172px; height:172px; margin:32px auto; display:flex; align-items:center; justify-content:center; }
+.gacha-prize{ position:absolute; z-index:2; }
+@media (max-height:600px){ .gacha-stage{ margin:14px auto; } }
+/* 出た衣装の名前の場所を先に取っておき、カプセルの位置が動かないようにする */
+.gacha-caption{ min-height:108px; text-align:center; }
+.gacha-caption.is-unused{ min-height:0; } /* コインが足りず、引けないとき */
+#gachaBackBtn{ margin-left:auto; } /* 引いている間も、マイページの位置を動かさない */
 .gacha-glow{ position:absolute; width:236px; height:236px; border-radius:50%; opacity:0; filter:blur(7px); transition:opacity .3s; }
 .gacha-glow.show{ opacity:.85; }
 .gacha-glow.rarity-n{ background:radial-gradient(circle,#a5aede,transparent 70%); }
@@ -387,8 +405,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .gacha-capsule.shaking{ animation:capsule-shake .12s infinite; }
 @keyframes capsule-shake{ 0%,100%{transform:translateX(0) rotate(0);} 25%{transform:translateX(-4px) rotate(-4deg);} 75%{transform:translateX(4px) rotate(4deg);} }
 .gacha-capsule.cracked{ background:transparent; box-shadow:none; } .gacha-capsule.cracked::before{ display:none; }
-.gacha-result-card{ text-align:center; }
-.gacha-avatar-name{ font-family:var(--serif); font-size:var(--fs-head); font-weight:800; margin-top:6px; letter-spacing:.06em; }
+.gacha-avatar-name{ font-family:var(--serif); font-size:var(--fs-head); font-weight:800; letter-spacing:.06em; }
 .gacha-rarity-badge{ display:inline-block; margin-top:6px; font-size:var(--fs-note); font-weight:800; padding:4px 12px; border-radius:20px; letter-spacing:.1em; }
 .gacha-rarity-badge.rarity-n{ background:#343a62; color:#cdd4f0; } .gacha-rarity-badge.rarity-r{ background:#1c4a6e; color:#a8dcff; }
 .gacha-rarity-badge.rarity-sr{ background:#46296e; color:#e2c2ff; } .gacha-rarity-badge.rarity-ssr{ background:linear-gradient(90deg,#ff6b4a,#f9e6a0); color:#2a1505; }
@@ -399,15 +416,27 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .item-swatch.light{ color:#241608; }
 .item-swatch.big{ width:74px; height:74px; font-size:var(--fs-big); border-radius:18px; margin:0 auto; }
 #screen-equip{ justify-content:space-between; }
+#screen-gacha,#screen-equip{ padding-bottom:max(12px, env(safe-area-inset-bottom)); } /* 下のボタンを、連選びや結果と同じ高さに */
 /* 3Dの上に出す題は、文字の後ろに暗い下地を敷く */
 #screen-equip .screen-title span{ padding:3px 18px; border-radius:18px; background:var(--scrim); }
 .equip-sheet{ position:relative; z-index:2; display:flex; flex-direction:column; gap:10px; }
-.equip-list{ display:flex; flex-direction:column; gap:8px; max-height:27vh; max-height:27dvh; overflow-y:auto; }
-.equip-row{ display:flex; align-items:center; gap:11px; background:rgba(17,14,36,.92); border:1px solid var(--line-strong); border-radius:12px; padding:8px 12px; }
+/* 1つの面の中を細い線で分ける（1行ずつ枠で囲まない）。行の全体が押せる。
+ * 高さは3行半（背の高い画面は5行半）まで。半分見える行で、下に続きがあることを示す */
+.equip-list{ --rows:194px; max-height:min(27vh, var(--rows)); max-height:min(27dvh, var(--rows)); overflow-y:auto; border-radius:14px; background:rgba(17,14,36,.92); }
+@media (min-height:900px){ .equip-list{ --rows:305px; } }
+.equip-row{ position:relative; display:flex; align-items:center; gap:12px; padding:5px 12px; }
+.equip-row + .equip-row{ border-top:1px solid var(--line); }
+.equip-row .equip-btn::after{ content:''; position:absolute; inset:0; }
+/* 明るさの手ごたえは行に付ける（ボタンに filter を付けると、行まで広げた押せる範囲がボタンの大きさに縮むため） */
+.equip-row .equip-btn{ filter:none !important; }
+@media (hover:hover){ .equip-row:not(.on):hover{ background:rgba(255,255,255,.06); } }
+.equip-row:not(.on):active{ background:rgba(255,255,255,.12); }
 .equip-name{ flex:1; min-width:0; font-weight:700; font-size:var(--fs-body); line-height:1.4; }
 .equip-name .rar{ color:var(--fuji); font-size:var(--fs-note); font-weight:400; }
 .equip-btn{ font-size:var(--fs-body); font-weight:700; padding:8px 13px; border:1px solid var(--kin-2); border-radius:10px; background:var(--sheet-hi); color:var(--kin-1); min-height:44px; min-width:96px; }
-.equip-btn.is-equipped{ background:none; color:var(--kinari); border-color:transparent; font-weight:400; cursor:default; }
+.equip-btn.is-equipped{ background:none; color:var(--kinari); border-color:transparent; cursor:default; }
+.equip-actions{ max-width:none; }
+.equip-actions .btn-small{ background:var(--panel); } /* 3Dの上に直に載るため、透けない面にする */
 .stage-label{ align-self:center; text-align:center; font-size:var(--fs-body); line-height:1.6; margin:0; padding:10px 16px; border-radius:16px; background:var(--scrim); }
 
 /* お知らせは上に出す（下に出すと、いま押したいボタンを隠すため） */
@@ -451,7 +480,6 @@ body.in-practice .conn-pill{ display:none; } /* 稽古は通信を使わない *
 .calib-result{ text-align:center; font-family:var(--serif); font-size:var(--fs-head); font-weight:800; color:var(--kin-1); margin:0; }
 .row-actions{ display:flex; gap:10px; }
 .row-actions > *{ flex:1; }
-.text-link-row{ display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
 
 /* ---------------- 試合中の「やめる」（稽古のみ） ---------------- */
 .chip-btn{ pointer-events:auto; display:inline-flex; align-items:center; min-height:44px; min-width:44px; margin:-11px 0; padding:0; background:none; border:none; color:var(--kinari); }
@@ -667,48 +695,52 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{ a
     <h2 class="screen-title">マイページ</h2>
     <p class="my-name" id="mypageName"></p>
     <dl class="my-stats">
-      <div><dt>コイン</dt><dd id="mypageCoins"></dd></div>
-      <div><dt>衣装</dt><dd id="mypageCostumes"></dd></div>
-      <div><dt>勝利</dt><dd id="mypageWins"></dd></div>
+      <div><dt>コイン</dt><dd><span id="mypageCoins"></span><small>枚</small></dd></div>
+      <div><dt>勝利</dt><dd><span id="mypageWins"></span><small>回</small></dd></div>
     </dl>
     <div class="my-actions">
       <button id="mypageRetryBtn" type="button" class="btn-gold btn-large">連を選んで参加する</button>
-      <button id="mypageGachaBtn" type="button" class="btn-lacquer btn-large">衣装ガチャ</button>
-      <button id="mypageAvatarBtn" type="button" class="btn-lacquer btn-large">着替える</button>
-      <div class="text-link-row">
-        <button id="mypageSettingsBtn" type="button" class="btn-text">設定</button>
-        <button id="mypageTitleBtn" type="button" class="btn-text">タイトルへ</button>
+      <div class="menu">
+        <button id="mypageGachaBtn" type="button" class="menu-row"><span>衣装ガチャ</span><span id="mypageGachaCost"></span></button>
+        <button id="mypageAvatarBtn" type="button" class="menu-row"><span>着替える</span><span id="mypageCostumes"></span></button>
+        <button id="mypageSettingsBtn" type="button" class="menu-row"><span>設定</span></button>
+        <button id="mypageTitleBtn" type="button" class="menu-row"><span>タイトルへ</span></button>
       </div>
     </div>
   </section>
 
   <section id="screen-gacha" class="screen has-title">
     <h2 class="screen-title">衣装ガチャ</h2>
-    <div class="center-col" style="justify-content:flex-start;padding-top:12px;gap:14px;">
-      <p class="gacha-medal-badge" id="gachaMedalBadge"></p>
-      <div class="gacha-stage"><div class="gacha-glow" id="gachaGlow"></div><div class="gacha-capsule" id="gachaCapsule"></div></div>
-      <div class="gacha-result-card hidden" id="gachaResultCard" aria-live="polite">
-        <div id="gachaAvatarIcon" aria-hidden="true"></div>
-        <div class="gacha-avatar-name" id="gachaAvatarName"></div>
-        <span class="gacha-rarity-badge" id="gachaAvatarRarity"></span>
-        <p class="gacha-own hidden" id="gachaOwned">すでに持っている衣装です</p>
+    <div class="gacha-main">
+      <div class="gacha-stage"><div class="gacha-glow" id="gachaGlow"></div><div class="gacha-capsule" id="gachaCapsule"></div><div class="gacha-prize" id="gachaAvatarIcon" aria-hidden="true"></div></div>
+      <div class="gacha-caption" id="gachaCaption">
+        <div class="hidden" id="gachaResultCard" aria-live="polite">
+          <div class="gacha-avatar-name" id="gachaAvatarName"></div>
+          <span class="gacha-rarity-badge" id="gachaAvatarRarity"></span>
+          <p class="gacha-own hidden" id="gachaOwned">すでに持っている衣装です</p>
+        </div>
       </div>
-      <button id="gachaDrawBtn" type="button" class="btn-gold btn-large" style="max-width:300px;">10コインで衣装ガチャを引く</button>
-      <p id="gachaNote" class="sub-copy hidden" style="margin:0;color:var(--kinari);"></p>
-      <button id="gachaToEquipBtn" type="button" class="btn-gold btn-large hidden" style="max-width:300px;">着替えへ進む</button>
       <p class="gacha-rates">排出率　SSR 1%　SR 9%　R 30%　N 60%<br><span>コインは対戦の勝利で手に入ります</span><span>（ゲームの中だけで使えます）</span></p>
-      <button id="gachaBackBtn" type="button" class="btn-text">マイページへ戻る</button>
+    </div>
+    <div class="sheet-actions">
+      <p class="gacha-coins">所持コイン<b id="gachaMedalBadge"></b></p>
+      <p id="gachaNote" class="gacha-note hidden"></p>
+      <div class="sheet-row">
+        <button id="gachaDrawBtn" type="button" class="btn-gold">10コインで引く</button>
+        <button id="gachaToEquipBtn" type="button" class="btn-gold hidden">着替える</button>
+        <button id="gachaBackBtn" type="button" class="btn-small">マイページ</button>
+      </div>
     </div>
   </section>
 
   <section id="screen-equip" class="screen has-title">
     <h2 class="screen-title"><span>着替え</span></h2>
     <div class="equip-sheet">
-      <p class="stage-label hidden" id="equipStageLabel">衣装はまだありません。衣装ガチャで手に入ります</p>
+      <p class="stage-label hidden" id="equipStageLabel"><span>衣装はまだありません。</span><span>衣装ガチャで手に入ります</span></p>
       <div class="equip-list" id="equipList"></div>
-      <div class="sheet-row" style="max-width:none;">
+      <div class="sheet-row equip-actions">
         <button id="equipMoreGachaBtn" type="button" class="btn-lacquer">衣装ガチャ</button>
-        <button id="equipBackBtn" type="button" class="btn-lacquer">マイページへ戻る</button>
+        <button id="equipBackBtn" type="button" class="btn-small">マイページ</button>
       </div>
     </div>
   </section>

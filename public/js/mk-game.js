@@ -1167,7 +1167,8 @@
     showScreen('screen-mypage');
     $('mypageName').textContent=(state.name||'ゲスト')+'さん';
     $('mypageCoins').textContent=state.coins;
-    $('mypageCostumes').textContent=ownedKinds().length; /* 着替えの一覧と同じ数え方（同じ衣装は1つ） */
+    $('mypageGachaCost').textContent='1回'+C.GACHA_COST+'コイン';
+    $('mypageCostumes').textContent=ownedKinds().length+'着'; /* 着替えの一覧と同じ数え方（同じ衣装は1つ） */
     $('mypageWins').textContent=state.wins;
     updateMypageRetry();
   }
@@ -1192,15 +1193,16 @@
     STAGE.stop();
     showScreen('screen-gacha');
     state.gachaBusy=false;
-    $('gachaMedalBadge').textContent='所持コイン '+state.coins+'枚';
+    $('gachaMedalBadge').textContent=state.coins+'枚';
     $('gachaResultCard').classList.add('hidden'); $('gachaToEquipBtn').classList.add('hidden');
-    $('gachaCapsule').className='gacha-capsule'; $('gachaGlow').className='gacha-glow';
+    $('gachaCapsule').className='gacha-capsule'; $('gachaGlow').className='gacha-glow'; $('gachaAvatarIcon').innerHTML='';
     var btn=$('gachaDrawBtn'); btn.classList.remove('hidden');
     var poor=state.coins<C.GACHA_COST;
     btn.disabled=poor;
-    btn.textContent=C.GACHA_COST+'コインで衣装ガチャを引く';
+    btn.textContent=C.GACHA_COST+'コインで引く';
     var note=$('gachaNote'); note.classList.toggle('hidden', !poor);
-    note.textContent=poor?('コインがあと'+(C.GACHA_COST-state.coins)+'枚足りません。対戦に勝つと20枚もらえます'):'';
+    $('gachaCaption').classList.toggle('is-unused', poor);
+    setPhrases(note, poor?['コインがあと'+(C.GACHA_COST-state.coins)+'枚足りません。', '対戦に勝つと20枚もらえます']:['']);
   }
   $('gachaDrawBtn').addEventListener('click', function(){
     if(state.coins<C.GACHA_COST || state.gachaBusy) return;
@@ -1214,7 +1216,7 @@
     state.coins=msg.coins; state.owned.push(msg.key);
     var item=C.catalogByKey(msg.key)||C.CATALOG[0];
     if(msg.rarity==='SSR'||msg.rarity==='SR') A.sparkle(); else A.tick();
-    $('gachaMedalBadge').textContent='所持コイン '+state.coins+'枚';
+    $('gachaMedalBadge').textContent=state.coins+'枚';
     setTimeout(function(){
       $('gachaCapsule').classList.remove('shaking'); $('gachaCapsule').classList.add('cracked');
       $('gachaGlow').className='gacha-glow show rarity-'+msg.rarity.toLowerCase();
@@ -1233,7 +1235,10 @@
   function equippedItems(){ return Object.keys(state.equipped).map(C.catalogByKey).filter(Boolean); }
   function showEquip(){
     showScreen('screen-equip');
-    $('equipStageLabel').classList.toggle('hidden', state.owned.length>0);
+    var none=!state.owned.length;
+    $('equipStageLabel').classList.toggle('hidden', !none);
+    /* 衣装が無いときは、することが1つしかないので、それを主ボタンにする */
+    $('equipMoreGachaBtn').className=none?'btn-gold':'btn-lacquer';
     if(STAGE.ready || STAGE.init($('threeCanvas'))) STAGE.showViewer({ teamName:state.teamName||state.name||'祭', items:equippedItems() });
     renderEquipList();
   }
@@ -1242,7 +1247,7 @@
     ownedKinds().forEach(function(k){
       var item=C.catalogByKey(k), eq=!!state.equipped[k];
       var row=document.createElement('div');
-      row.className='equip-row';
+      row.className='equip-row'+(eq?' on':'');
       row.innerHTML='<span aria-hidden="true">'+swatchHtml(item)+'</span><span class="equip-name">'+U.escapeHtml(item.name)+' <span class="rar">'+item.rarity+'</span></span>'+
         '<button type="button" class="equip-btn'+(eq?' is-equipped':'')+'"'+(eq?' aria-disabled="true"':'')+' aria-label="'+U.escapeHtml(item.name)+(eq?'（装備中）':'を装備する')+'">'+(eq?'装備中':'装備する')+'</button>';
       row.querySelector('button').addEventListener('click', function(){

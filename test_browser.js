@@ -301,12 +301,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   const coins = parseInt(document.getElementById('mypageCoins').textContent, 10);
   const res = await fetch('http://127.0.0.1:' + PORT + '/healthz').then(r => r.json());
   ok(res.ok, 'server healthy');
+  ok(label('mypageGachaBtn').includes('1回10コイン') && label('mypageAvatarBtn').includes(new Set(T().state.owned).size + '着'), 'mypage rows show the price and the costume count');
   click('mypageGachaBtn');
   await until(() => active() === 'screen-gacha', 3000, 'gacha screen');
   ok(document.getElementById('gachaMedalBadge').textContent.includes(String(coins)), 'gacha badge matches balance');
   if (coins >= 10) {
     click('gachaDrawBtn');
     await until(() => !document.getElementById('gachaResultCard').classList.contains('hidden'), 6000, 'gacha reveal');
+    ok(document.querySelector('.gacha-stage #gachaAvatarIcon .item-swatch') !== null, 'the costume appears where the capsule was');
+    ok(label('gachaMedalBadge') === (coins - 10) + '枚', 'coins left after the draw: ' + label('gachaMedalBadge'));
     console.log('  gacha item:', document.getElementById('gachaAvatarName').textContent, document.getElementById('gachaAvatarRarity').textContent);
     click('gachaToEquipBtn');
     await until(() => active() === 'screen-equip', 3000, 'equip screen');
@@ -315,6 +318,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
     equipBtn.dispatchEvent(new window.Event('click', { bubbles: true }));
     await sleep(100);
     ok(document.querySelector('.equip-btn').textContent === '装備中', 'item equipped');
+    ok(!isShown('equipStageLabel') && !document.getElementById('equipMoreGachaBtn').classList.contains('btn-gold'), 'empty-wardrobe guidance is gone once there is a costume');
     click('equipBackBtn');
     await until(() => active() === 'screen-mypage', 3000, 'equip → mypage');
   } else {
