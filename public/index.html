@@ -35,6 +35,9 @@ html,body{
 body{ touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
 button,input{ font-family:inherit; }
 button{ cursor:pointer; -webkit-appearance:none; appearance:none; }
+/* 押す所の手ごたえは全部同じ: マウスを重ねると明るく、押すとすぐ暗くなる */
+@media (hover:hover){ button:not(:disabled):hover{ filter:brightness(1.12); } }
+button:not(:disabled):active{ filter:brightness(.8); }
 /* フォーカスは白＋紺の二重枠（選択中の金枠と見分けるため） */
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px solid #fff; outline-offset:2px; box-shadow:0 0 0 5px #1b1a38; }
 /* 画面が替わったとき読み上げのために見出しへ移すフォーカスには枠を出さない（押せる所ではないため） */
@@ -152,6 +155,13 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .btn-small{ min-height:44px; min-width:96px; padding:0 18px; border-radius:22px; border:1px solid var(--line-strong); background:rgba(255,255,255,.05);
   color:var(--kinari); font-size:var(--fs-body); font-weight:700; }
 .btn-small:active{ transform:translateY(1px); }
+/* 幅の広い画面では、下の暗い台を中央の列だけで切らず、画面の端まで続ける */
+@media (min-width:481px){
+  .title-bottom{ background:none; }
+  .title-scrim{ background:
+    linear-gradient(0deg, #0f0b24 0, rgba(12,8,28,.9) 200px, rgba(12,8,28,0) 270px),
+    linear-gradient(180deg, rgba(14,10,32,.6) 0%, rgba(14,10,32,0) 21%); }
+}
 @media (max-height:560px){ .nobori-crest,.nobori-seal{ display:none; } } /* 横向きなど背の低い画面では題字を優先 */
 @media (max-height:700px){
   .nobori-crest{ width:26px; height:26px; }
@@ -219,6 +229,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .team-card-name,.team-card-meta{ display:block; }
 .team-card-name{ font-family:var(--serif); font-weight:800; font-size:var(--fs-sub); letter-spacing:.04em; overflow-wrap:anywhere; }
 .team-card-meta{ font-size:var(--fs-note); color:var(--fuji); margin-top:2px; line-height:1.5; }
+.team-card-meta b{ font-size:var(--fs-body); line-height:1; color:var(--kinari); margin-right:10px; }
+@media (max-width:359px){ .team-card-meta b{ font-size:inherit; margin-right:6px; } } /* 1行に収める */
 /* 選んでいる印（1つだけ選ぶ丸）。色だけでなく中の点で分かる。大きさは変わらない */
 .pick-mark{ flex:0 0 22px; width:22px; height:22px; border-radius:50%; border:2px solid var(--fuji); }
 .selected .pick-mark{ border-color:var(--kin-1); background:radial-gradient(circle, var(--kin-1) 0 5px, transparent 5.5px); }
@@ -236,7 +248,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 
 /* ---------------- 控室 ---------------- */
 .lobby-team-name{ font-size:var(--fs-num); color:var(--kin-1); }
-.lobby-team-name .room{ font-size:var(--fs-body); color:var(--kinari); letter-spacing:.02em; margin-left:2px; }
+.lobby-team-name .room{ display:inline-block; font-size:var(--fs-body); color:var(--kinari); letter-spacing:.02em; margin-left:2px; }
+.lobby-count{ font-size:var(--fs-sub); font-weight:700; line-height:1.5; margin:0; }
 .lobby-size{ font-size:var(--fs-body); color:var(--kinari); line-height:1.5; margin:0; }
 .member-list{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:340px; margin:2px 0 6px; padding:0; list-style:none; }
 .member-chip{ font-size:var(--fs-note); line-height:1.4; padding:5px 12px; border-radius:16px; background:rgba(18,12,38,.7); border:1px solid var(--line-soft); }
@@ -245,6 +258,8 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{ outline:2px s
 .lobby-note{ font-size:var(--fs-note); line-height:1.5; color:var(--fuji); text-align:center; margin:0; max-width:340px; }
 
 /* ---------------- 参加登録 ---------------- */
+/* 欄とボタンは上に寄せる（文字を打つ間、下半分に出るキーボードにボタンが隠れないように） */
+#screen-login .center-col{ justify-content:flex-start; padding-top:clamp(20px, 7vh, 88px); }
 .login-form{ width:100%; max-width:320px; display:flex; flex-direction:column; gap:8px; text-align:left; }
 .login-form label{ font-size:var(--fs-body); font-weight:700; }
 .nick-input{ background:rgba(18,12,38,.8); border:1px solid var(--line-strong); border-radius:12px; padding:12px 14px; min-height:50px; color:var(--kinari); font-size:var(--fs-sub); width:100%; }
@@ -558,8 +573,9 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{ a
       <div class="sheet-scroll">
         <h2 class="display lobby-team-name"><span id="lobbyTeamName"></span><span class="room">の控室</span></h2>
         <p id="lobbyStreak" class="lobby-streak hidden"></p>
-        <p id="lobbySize" class="lobby-size"></p>
+        <p id="lobbyCount" class="lobby-count hidden"></p>
         <ul class="member-list" id="lobbyMembers" aria-label="連の仲間"></ul>
+        <p id="lobbySize" class="lobby-size"></p>
         <div class="howto hidden" id="lobbyHowto"></div>
       </div>
       <div class="sheet-actions">
@@ -752,12 +768,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{ a
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="js/mk-core.js?v=2.3.0"></script>
-<script src="js/mk-gfx.js?v=2.3.0"></script>
-<script src="js/mk-mikoshi.js?v=2.3.0"></script>
-<script src="js/mk-avatar.js?v=2.3.0"></script>
-<script src="js/mk-venue.js?v=2.3.0"></script>
-<script src="js/mk-stage.js?v=2.3.0"></script>
-<script src="js/mk-game.js?v=2.3.0"></script>
+<script src="js/mk-core.js?v=2.4.0"></script>
+<script src="js/mk-gfx.js?v=2.4.0"></script>
+<script src="js/mk-mikoshi.js?v=2.4.0"></script>
+<script src="js/mk-avatar.js?v=2.4.0"></script>
+<script src="js/mk-venue.js?v=2.4.0"></script>
+<script src="js/mk-stage.js?v=2.4.0"></script>
+<script src="js/mk-game.js?v=2.4.0"></script>
 </body>
 </html>

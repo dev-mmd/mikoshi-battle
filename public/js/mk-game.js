@@ -483,7 +483,7 @@
       card.className='team-card'+(on?' selected':'');
       card.setAttribute('aria-pressed', on?'true':'false');
       card.innerHTML=miniSvg(team.variant)+'<span class="team-card-info"><span class="team-card-name">'+U.escapeHtml(team.name)+'</span>'+
-        '<span class="team-card-meta">'+team.humans+'人が参加中、'+(C.VARIANTS[team.variant]||C.VARIANTS.classic).label+'、格 '+levelLabel(team.level)+'</span></span>'+
+        '<span class="team-card-meta"><b>'+team.humans+'人が参加中</b>'+(C.VARIANTS[team.variant]||C.VARIANTS.classic).label+'、格 '+levelLabel(team.level)+'</span></span>'+
         '<span class="pick-mark" aria-hidden="true"></span>';
       card.onclick=function(){ tick(); state.selectedTeamId=team.id; state.selectedCreate=false; state.teamPicked=true; buildTeamSelect(); };
       teamGrid.appendChild(card);
@@ -508,6 +508,10 @@
     state.level=msg.level||0; state.streak=msg.streak||0; state.members=msg.members||[]; state.botFill=msg.botFill||0;
     $('lobbyTeamName').textContent=msg.name;
     $('lobbySize').textContent=(state.members.length+state.botFill)+'人で担ぐ、神輿の格 '+levelLabel(state.level);
+    /* 仲間がいるときは全員の準備がそろうと始まるので、何人そろったかを先に出す */
+    var readyN=state.members.filter(function(mb){ return mb.ready; }).length, cnt=$('lobbyCount');
+    cnt.textContent=state.members.length+'人中'+readyN+'人が準備完了';
+    cnt.classList.toggle('hidden', state.members.length<2);
     var box=$('lobbyMembers'); box.innerHTML='';
     state.members.forEach(function(mb){
       var d=document.createElement('li'); d.className='member-chip'+(mb.ready?' ready':'');
@@ -1416,6 +1420,8 @@
   NET.connect();
   buildTeamSelect();
   enterTitle();
+  /* iPhone の Safari は、指の動きを受け取る処理がひとつも無いと、押したときの見た目（:active）を出さないため */
+  document.addEventListener('touchstart', function(){}, { passive:true });
   /* 最初のタップで音を有効にする（ブラウザの決まり） */
   document.addEventListener('pointerdown', function unlock(){ A.init(); A.setCrowd(activeScreen()==='screen-match'?0.8:0.4); document.removeEventListener('pointerdown', unlock); }, { once:true });
 

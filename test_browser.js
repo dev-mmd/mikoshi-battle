@@ -229,6 +229,21 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   /* ここから先の試合は本物の場面（3Dなし）で進める */
   Object.assign(S, savedStage);
 
+  /* 仲間がいるときは、何人そろったかを出す。ひとりのときは出さない */
+  ok(!isShown('lobbyCount'), 'no ready count when alone');
+  {
+    const mate = new WebSocket('ws://127.0.0.1:' + PORT + '/ws');
+    mate.on('open', () => mate.send(JSON.stringify({ t: 'register', name: 'まつり' })));
+    mate.on('message', d => { const m = JSON.parse(d); if (m.t === 'welcome') mate.send(JSON.stringify({ t: 'joinTeam', id: T().state.roomId })); });
+    await until(() => isShown('lobbyCount'), 3000, 'mate joined');
+    ok(label('lobbyCount') === '2人中0人が準備完了', 'ready count: ' + label('lobbyCount'));
+    mate.send(JSON.stringify({ t: 'ready' }));
+    await until(() => label('lobbyCount') === '2人中1人が準備完了', 3000, 'mate ready');
+    mate.send(JSON.stringify({ t: 'leaveTeam' }));
+    await until(() => !isShown('lobbyCount'), 3000, 'mate left');
+    mate.close();
+  }
+
   /* 準備完了 → CPU連とマッチ → 試合前広告 → 入場 */
   ok(!isShown('lobbyHowto'), 'how-to is not repeated once it has been seen');
   /* 育てた格や勝ち進みがあるときは、1回押しただけでは連を抜けない */
