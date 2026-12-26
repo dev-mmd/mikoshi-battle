@@ -322,6 +322,17 @@ class Client {
   });
   ok(badGrant.status === 400, 'negative grant rejected');
 
+  /* ========== シナリオ7: 接続ごとのエラー処理 ========== */
+  console.log('--- scenario 7: per-connection error handling ---');
+  const S = require('./server.js');
+  await new Promise(res => S.server.listen(0, '127.0.0.1', res));
+  const bystander = new WebSocket('ws://127.0.0.1:' + S.server.address().port + '/ws');
+  await new Promise((res, rej) => { bystander.on('open', res); bystander.on('error', rej); });
+  let survived = true;
+  try { [...S.wss.clients][0].emit('error', new Error('test')); } catch (e) { survived = false; }
+  ok(survived, 'connection error is handled');
+  bystander.terminate();
+
   console.log('E2E ALL PASS —', checks, 'checks');
   for (const c of [A, B, C, D]) { try { c.ws.close(); } catch (e) {} }
   srv.kill();
